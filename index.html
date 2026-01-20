@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cronograma Curso Técnico Têxtil 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script type="module">
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Outfit', sans-serif; background: #f8fafc; }
+    .calendar-day { min-height: 5rem; transition: all 0.2s; position: relative; cursor: pointer; } 
+    .calendar-day:hover { transform: translateY(-2px); z-index: 10; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15); border-color: #6366f1; }
+    .modal-backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); z-index: 100; display: none; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+    .modal-backdrop.active { display: flex; animation: fadeIn 0.2s ease-out; }
+    .modal-content { background: white; width: 95%; max-width: 420px; border-radius: 20px; padding: 0; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); overflow: hidden; animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+    
+    /* Loading */
+    .loading-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.95); z-index:200; display:flex; justify-content:center; align-items:center; flex-direction:column; transition: opacity 0.5s; pointer-events: none; }
+    .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .status-badge { font-size: 0.65rem; padding: 2px 6px; border-radius: 999px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    
+    .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+    }
+    .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+  </style>
+ </head>
+ <body class="h-full flex flex-col text-slate-800">
+  
+  <!-- Loading Screen -->
+  <div id="loading" class="loading-overlay">
+      <div class="text-5xl animate-bounce mb-4">☁️</div>
+      <div class="font-bold text-slate-600 animate-pulse">A calcular cronograma...</div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm transition-all duration-300">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-3 w-full sm:w-auto">
+       <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-xl shadow-lg shadow-indigo-200 shrink-0">📅</div>
+       <div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg font-bold text-slate-900 leading-tight">Cronograma Têxtil</h1>
+            <div class="flex items-center gap-2 bg-indigo-50 rounded-lg p-1 pl-2 border border-indigo-100">
+                <select id="classSelect" class="bg-transparent text-indigo-700 font-bold outline-none cursor-pointer text-sm uppercase appearance-none pr-1">
+                    <option value="1TN_A">OPT 1 A</option>
+                    <option value="1TN_B">OPT 1 B</option>
+                </select>
+                <span class="text-indigo-400 text-xs select-none">▼</span>
+            </div>
+        </div>
+        <div class="flex items-center gap-1.5 mt-0.5">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <p class="text-[10px] sm:text-xs text-slate-500 font-medium truncate max-w-[200px] sm:max-w-md" id="scheduleSubtitle">Carregando...</p>
+        </div>
+       </div>
+      </div>
+      
+      <div class="flex w-full sm:w-auto bg-slate-100 p-1 rounded-lg border border-slate-200">
+        <button id="btnTimeline" class="flex-1 sm:flex-none px-4 py-1.5 rounded-md text-sm font-bold transition-all shadow-sm bg-white text-indigo-600">Lista</button>
+        <button id="btnCalendar" class="flex-1 sm:flex-none px-4 py-1.5 rounded-md text-sm font-bold text-slate-500 hover:text-slate-700 transition-all">Calendário</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-7xl mx-auto p-4 overflow-y-auto" id="mainScroll">
+    <div id="mainContent">
+        
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-indigo-100 transition-colors">
+                <div class="absolute right-0 top-0 p-3 opacity-5 group-hover:opacity-10 transition-opacity text-4xl">📊</div>
+                <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Progresso</div>
+                <div class="text-2xl font-bold text-slate-800 flex items-baseline gap-1">
+                    <span id="statProgress">0%</span>
+                </div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
+                    <div id="progBar" class="bg-indigo-600 h-full rounded-full transition-all duration-1000 ease-out" style="width:0%"></div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-emerald-100 transition-colors">
+                <div class="absolute right-0 top-0 p-3 opacity-5 group-hover:opacity-10 transition-opacity text-4xl">⏱️</div>
+                <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Horas Totais</div>
+                <div class="text-2xl font-bold text-emerald-600" id="statHours">0h</div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-blue-100 transition-colors">
+                <div class="absolute right-0 top-0 p-3 opacity-5 group-hover:opacity-10 transition-opacity text-4xl">📅</div>
+                <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Hoje</div>
+                <div class="font-bold text-slate-800 text-lg" id="todayDate">--/--</div>
+                <div class="text-xs text-slate-500" id="todayDayName">--</div>
+            </div>
+
+             <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-amber-100 transition-colors">
+                <div class="absolute right-0 top-0 p-3 opacity-5 group-hover:opacity-10 transition-opacity text-4xl">📝</div>
+                <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Avisos</div>
+                <div class="text-2xl font-bold text-amber-500" id="statNotes">0</div>
+            </div>
+        </div>
+
+        <!-- Timeline View -->
+        <div id="timelineView" class="space-y-4 animate-[fadeIn_0.3s_ease-out]"></div>
+        
+        <!-- Calendar View -->
+        <div id="calendarView" class="hidden animate-[fadeIn_0.3s_ease-out] bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm">
+            <div class="flex justify-between mb-6 items-center">
+                <button id="prevMonth" class="p-2 hover:bg-slate-50 rounded-lg font-bold text-slate-500 transition-colors border border-transparent hover:border-slate-200">←</button>
+                <h3 id="calMonth" class="font-bold text-xl capitalize text-slate-800">Janeiro</h3>
+                <button id="nextMonth" class="p-2 hover:bg-slate-50 rounded-lg font-bold text-slate-500 transition-colors border border-transparent hover:border-slate-200">→</button>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-3 uppercase tracking-wide">
+                <div class="text-red-400">Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+            </div>
+            <div id="calendarGrid" class="grid grid-cols-7 gap-1 sm:gap-2"></div>
+            
+            <!-- Legenda -->
+            <div class="mt-6 border-t border-slate-100 pt-4">
+                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Legenda das Disciplinas</h4>
+                <div id="calendarLegend" class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="text-center mt-8 mb-4 text-xs text-slate-400 font-medium pb-safe">
+        Sistema Têxtil Integrado v2.4 • Desenvolvido para Gestão Acadêmica
+    </div>
+  </main>
+
+  <!-- Modal -->
+  <div id="dayModal" class="modal-backdrop">
+      <div class="modal-content flex flex-col max-h-[90vh]">
+          <!-- Header Modal -->
+          <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center shrink-0">
+              <div>
+                  <h3 id="modalDate" class="text-xl font-bold text-slate-800">--/--</h3>
+                  <p id="modalWeekDay" class="text-xs text-slate-500 font-medium uppercase tracking-wide">--</p>
+              </div>
+              <button id="btnCloseModal" class="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-400 hover:text-slate-600 hover:border-slate-300 flex items-center justify-center transition-all">✕</button>
+          </div>
+          
+          <!-- Body Modal -->
+          <div class="p-5 overflow-y-auto">
+              <!-- Aula Info -->
+              <div id="modalBody" class="space-y-3 mb-6"></div>
+
+              <!-- Controls -->
+              <div class="space-y-4">
+                <!-- Status Toggle -->
+                <div class="p-4 bg-indigo-50 border border-indigo-100 rounded-xl flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider mb-0.5">Controle de Aula</div>
+                        <div class="text-sm font-bold text-indigo-900">Aula Realizada?</div>
+                    </div>
+                    <button id="btnToggleStatus" class="group relative inline-flex h-8 w-14 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2">
+                        <span class="sr-only">Use setting</span>
+                        <span id="toggleKnob" aria-hidden="true" class="pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+                    </button>
+                </div>
+
+                <!-- Notes -->
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 block">Mural da Turma (Compartilhado)</label>
+                    <div class="relative">
+                        <textarea id="userNoteInput" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:outline-none resize-none h-24 transition-all placeholder:text-slate-400" placeholder="Escreva um aviso ou observação para todos..."></textarea>
+                        <div class="absolute bottom-2 right-2">
+                            <button id="btnSaveNote" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm hover:shadow-md flex items-center gap-1">
+                                <span>Publicar</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+              </div>
+          </div>
+      </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, setDoc, collection, query } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // Use environment config if available, otherwise fallback (will fail if not allowed)
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+      apiKey: "AIzaSyBbJnHObFpdp8iWLvj02cEuks2TdONW1zE",
+      authDomain: "calendario-opt.firebaseapp.com",
+      projectId: "calendario-opt",
+      storageBucket: "calendario-opt.firebasestorage.app",
+      messagingSenderId: "978627640001",
+      appId: "1:978627640001:web:dcea06450d6a1f9da6f240"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // --- Global State ---
+    let schedule = [];
+    let globalData = {}; 
+    let currentClass = '1TN'; 
+    let currentSubClass = 'A'; 
+    let currentView = 'timeline';
+    let currentMonthDate = new Date(2026, 0, 1);
+    let selectedDateIso = null;
+    let unsubscribe = null;
+    let currentUser = null;
+    
+    const appIdEnv = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+    // --- Curriculum Data ---
+    const curriculum1TN = [
+      { name: "Fund. Proc. Têxteis", short: "FPT", teacher: "Karina/Helenice", hours: 80, emoji: "🏭", color: "text-amber-600 bg-amber-50 border-amber-200", bar: "bg-amber-500", hoursPerDay: 4 },
+      { name: "Letramento Digital", short: "LEDI", teacher: "Profª. Sheila", hours: 80, emoji: "💻", color: "text-blue-600 bg-blue-50 border-blue-200", bar: "bg-blue-500", hoursPerDay: 4 },
+      { name: "Manutenção Aplicada", short: "MANA", teacher: "Prof. Luis", hours: 80, emoji: "🔧", color: "text-slate-600 bg-slate-50 border-slate-200", bar: "bg-slate-500", hoursPerDay: 4 },
+      { name: "Proc. de Tecelagem 1", short: "OPTEC 1", teacher: "Prof. Saldanha", hours: 40, emoji: "🪡", color: "text-indigo-600 bg-indigo-50 border-indigo-200", bar: "bg-indigo-500", hoursPerDay: 4 },
+      { name: "Proc. de Malharia 1", short: "OPMAL 1", teacher: "Profª. Karina", hours: 40, emoji: "🧶", color: "text-pink-600 bg-pink-50 border-pink-200", bar: "bg-pink-500", hoursPerDay: 4 },
+      { name: "Proc. de Fiação 1", short: "OPFIA 1", teacher: "Prof. Carlos", hours: 80, emoji: "🔄", color: "text-emerald-600 bg-emerald-50 border-emerald-200", bar: "bg-emerald-500", hoursPerDay: 8 },
+      { name: "Proc. de Beneficiamento 1", short: "OPBET 1", teacher: "Profª. Sandra", hours: 80, emoji: "✨", color: "text-cyan-600 bg-cyan-50 border-cyan-200", bar: "bg-cyan-500", hoursPerDay: 8 }
+    ];
+
+    const holidays = ['2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-04-03', '2026-04-20', '2026-04-21', '2026-05-01', '2026-06-04', '2026-09-07', '2026-10-12', '2026-11-02', '2026-11-15', '2026-12-25'];
+    
+    // Configurações Específicas
+    const specificDates1TN = [
+        '2026-02-24', '2026-03-02', '2026-03-03', '2026-03-09', '2026-03-10', 
+        '2026-03-16', '2026-03-17', '2026-03-18', '2026-03-23', '2026-03-24', 
+        '2026-03-30', '2026-03-31', '2026-04-06', '2026-04-07', '2026-04-08', '2026-04-22'
+    ];
+    
+    const getCurriculum = () => {
+        // Filter curriculum based on subclass to hide irrelevant subjects completely
+        let base = JSON.parse(JSON.stringify(curriculum1TN));
+        if (currentSubClass === 'A') {
+            return base.filter(s => 
+                s.short === 'FPT' || 
+                s.short === 'LEDI' || 
+                s.short === 'OPTEC 1' || 
+                s.short === 'OPBET 1'
+            );
+        } else {
+            return base.filter(s => 
+                s.short === 'FPT' || 
+                s.short === 'MANA' || 
+                s.short === 'OPMAL 1' || 
+                s.short === 'OPFIA 1'
+            );
+        }
+    };
+
+    const updateSubtitle = () => {
+        const p = document.getElementById('scheduleSubtitle');
+        if (currentSubClass === 'A') {
+            p.textContent = "OPT 1 A: Seg (OPTEC) • Ter (BET) • LEDI (Qua-Sex)";
+        } else {
+            p.textContent = "OPT 1 B: Seg (OPMAL) • Ter (FIA) • MANA (Qua-Sex)";
+        }
+    };
+
+    // --- Core Logic ---
+    const calculateSchedule = () => {
+        let d = new Date(2026, 0, 26); // Início 26/01/2026
+        const activeCurriculum = getCurriculum();
+        let queue = activeCurriculum.map((c,i) => ({...c, idx:i, rem:c.hours, days:[]}));
+        let safe = 0;
+        
+        const add = (s, date) => { 
+            s.days.push({
+                date: new Date(date), 
+                iso: date.toISOString().split('T')[0]
+            }); 
+            // Decrease hours using subject specific day length
+            s.rem -= (s.hoursPerDay || 4); 
+        };
+        const tryAdd = (queue, shortName, date) => { 
+            let s = queue.find(x => x.short === shortName); 
+            if(s) {
+                add(s, date);
+                return true;
+            }
+            return false;
+        };
+        
+        while(queue.some(x=>x.rem>0) && safe++ < 3000) {
+            const iso = d.toISOString().split('T')[0];
+            const dayOfWeek = d.getDay(); // 0=Sun, 1=Mon...
+            
+            if(!holidays.includes(iso) && dayOfWeek !== 0 && dayOfWeek !== 6) { 
+                // Phase 1: 26/01 to 23/02 (Mon-Fri)
+                if (iso <= '2026-02-23') {
+                    tryAdd(queue, "FPT", d);
+                } 
+                // Phase 2: From 24/02
+                else {
+                    if (dayOfWeek === 1) { // Monday
+                        // Check range 13/04 to 22/06
+                        if (iso >= '2026-04-13' && iso <= '2026-06-22') {
+                            if (currentSubClass === 'A') tryAdd(queue, "OPTEC 1", d);
+                            else tryAdd(queue, "OPMAL 1", d);
+                        } else {
+                            // Mondays before 13/04 handled by specific list or empty
+                            if (specificDates1TN.includes(iso)) {
+                                if (currentSubClass === 'A') tryAdd(queue, "LEDI", d);
+                                else tryAdd(queue, "MANA", d);
+                            }
+                        }
+                    }
+                    else if (dayOfWeek === 2) { // Tuesday
+                        // Tuesdays for OPFIA / OPBET after specific dates end (07/04)
+                        if (iso >= '2026-04-14' && iso <= '2026-06-23') {
+                            if (currentSubClass === 'A') tryAdd(queue, "OPBET 1", d);
+                            else tryAdd(queue, "OPFIA 1", d);
+                        } else if (specificDates1TN.includes(iso)) {
+                            if (currentSubClass === 'A') tryAdd(queue, "LEDI", d);
+                            else tryAdd(queue, "MANA", d);
+                        }
+                    }
+                    else { // Wed, Thu, Fri -> LEDI / MANA
+                        if (specificDates1TN.includes(iso)) {
+                             if (currentSubClass === 'A') tryAdd(queue, "LEDI", d);
+                             else tryAdd(queue, "MANA", d);
+                        }
+                    }
+                }
+            }
+            d.setDate(d.getDate()+1);
+        }
+        return queue;
+    };
+
+    // --- UI Rendering ---
+    const getDocId = (dateIso) => `1TN_${currentSubClass}_${dateIso}`;
+
+    const renderApp = () => {
+        schedule = calculateSchedule();
+        updateSubtitle();
+        
+        let totalHoursExpected = 0;
+        let totalHoursDone = 0;
+        let notesCount = 0;
+        
+        const tlContainer = document.getElementById('timelineView');
+        tlContainer.innerHTML = '';
+        
+        schedule.forEach(subj => {
+            // Even if empty, we might want to show it if it exists in curriculum, but checking days > 0 is cleaner
+            if(subj.days.length === 0 && subj.rem > 0) {
+               // Optional: Show incomplete subjects
+            }
+
+            totalHoursExpected += subj.hours;
+            const completedDays = subj.days.filter(d => globalData[getDocId(d.iso)]?.done).length;
+            const completedHours = completedDays * (subj.hoursPerDay || 4); 
+            totalHoursDone += completedHours;
+            
+            const pct = Math.min(100, Math.round((completedHours / subj.hours) * 100));
+            
+            const div = document.createElement('div');
+            div.className = `bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all ${subj.color.split(' ')[2]}`;
+            
+            let daysHtml = subj.days.map(d => {
+                const data = globalData[getDocId(d.iso)];
+                const isDone = data?.done;
+                const hasNote = data?.note && data.note.trim() !== '';
+                let statusClass = isDone ? 'bg-emerald-500 border-emerald-600' : 'bg-slate-200 border-slate-300 hover:bg-slate-300';
+                if (hasNote) statusClass += ' ring-2 ring-amber-400 ring-offset-1';
+                
+                const dayStr = d.date.getDate().toString().padStart(2,'0');
+                const monthStr = (d.date.getMonth()+1).toString().padStart(2,'0');
+
+                return `<button data-iso="${d.iso}" class="day-btn w-8 h-10 flex-shrink-0 rounded flex flex-col items-center justify-center border-b-2 text-[9px] font-bold transition-all ${statusClass} ${isDone ? 'text-white' : 'text-slate-500'}">
+                        <span>${dayStr}</span>
+                        <span>${monthStr}</span>
+                    </button>`;
+            }).join('');
+
+            div.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex gap-3">
+                        <div class="w-10 h-10 rounded-lg flex items-center justify-center text-xl bg-slate-50 border border-slate-100">${subj.emoji}</div>
+                        <div>
+                            <div class="font-bold text-slate-800 leading-tight">${subj.name}</div>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">${subj.short}</span>
+                                <span class="text-[10px] font-medium text-slate-500">👤 ${subj.teacher}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xl font-bold text-slate-800">${pct}%</div>
+                        <div class="text-[10px] text-slate-400 font-medium">${completedHours}/${subj.hours}h</div>
+                    </div>
+                </div>
+                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div class="${subj.bar} h-full rounded-full transition-all duration-1000" style="width:${pct}%"></div>
+                </div>
+                <div class="mt-3 flex gap-1 overflow-x-auto pb-1 scrollbar-hide">
+                    ${daysHtml}
+                </div>
+            `;
+            tlContainer.appendChild(div);
+        });
+
+        document.querySelectorAll('.day-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const iso = e.currentTarget.getAttribute('data-iso');
+                openDayModal(iso);
+            });
+        });
+
+        Object.keys(globalData).forEach(k => {
+            if(k.startsWith('1TN') && globalData[k].note) notesCount++;
+        });
+
+        const globalPct = totalHoursExpected > 0 ? Math.round((totalHoursDone / totalHoursExpected) * 100) : 0;
+        document.getElementById('statProgress').innerText = `${globalPct}%`;
+        document.getElementById('progBar').style.width = `${globalPct}%`;
+        document.getElementById('statHours').innerText = `${totalHoursDone}h`;
+        document.getElementById('statNotes').innerText = notesCount;
+
+        const today = new Date();
+        const daysW = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+        document.getElementById('todayDate').innerText = today.toLocaleDateString('pt-BR');
+        document.getElementById('todayDayName').innerText = daysW[today.getDay()];
+        
+        if(currentView === 'calendar') renderCalendar();
+    };
+
+    const renderCalendar = () => {
+        const grid = document.getElementById('calendarGrid');
+        grid.innerHTML = '';
+        
+        const year = currentMonthDate.getFullYear();
+        const month = currentMonthDate.getMonth();
+        
+        const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+        document.getElementById('calMonth').innerText = `${months[month]} ${year}`;
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        for (let i = 0; i < firstDay; i++) {
+            grid.innerHTML += `<div class="bg-transparent h-20"></div>`;
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+            const date = new Date(year, month, d);
+            const iso = date.toISOString().split('T')[0];
+            const isToday = iso === new Date().toISOString().split('T')[0];
+            
+            let subjectsForDay = [];
+            schedule.forEach(s => {
+                if(s.days.find(sd => sd.iso === iso)) subjectsForDay.push(s);
+            });
+
+            const data = globalData[getDocId(iso)];
+            const isDone = data?.done;
+            const hasNote = data?.note;
+
+            let content = `<div class="text-right text-sm font-bold ${isToday ? 'text-indigo-600' : 'text-slate-400'}">${d}</div>`;
+            
+            if (subjectsForDay.length > 0) {
+                content += `<div class="mt-1 flex flex-col gap-0.5">`;
+                subjectsForDay.forEach(subj => {
+                    content += `<div class="text-[9px] font-bold truncate px-1 rounded text-white ${subj.bar.replace('bg-', 'bg-')}">${subj.short}</div>`;
+                });
+                
+                content += `
+                        <div class="flex justify-end gap-1 mt-1">
+                            ${isDone ? '<div class="w-2 h-2 rounded-full bg-emerald-500"></div>' : ''}
+                            ${hasNote ? '<div class="w-2 h-2 rounded-full bg-amber-400"></div>' : ''}
+                        </div>
+                    </div>
+                `;
+            } else if (holidays.includes(iso)) {
+                content += `<div class="mt-1 text-[9px] font-bold text-red-400 text-center bg-red-50 rounded">FERIADO</div>`;
+            }
+
+            const div = document.createElement('div');
+            div.className = `calendar-day bg-white border ${isToday ? 'border-indigo-300 ring-1 ring-indigo-200' : 'border-slate-100'} rounded-xl p-2 flex flex-col justify-between overflow-hidden`;
+            if (subjectsForDay.length > 0) {
+                div.onclick = () => openDayModal(iso);
+            }
+            div.innerHTML = content;
+            grid.appendChild(div);
+        }
+
+        // Render Legend
+        const legendContainer = document.getElementById('calendarLegend');
+        const subjects = getCurriculum();
+        legendContainer.innerHTML = subjects.map(s => `
+            <div class="flex items-center gap-2 p-1.5 rounded-lg border border-slate-50 bg-slate-50/50">
+                <span class="w-3 h-3 flex-shrink-0 rounded-full ${s.bar.replace('bg-', 'bg-')}"></span>
+                <span class="text-[10px] text-slate-600 leading-tight">
+                    <strong class="text-slate-800">${s.short}</strong> <span class="hidden sm:inline">- ${s.name}</span>
+                </span>
+            </div>
+        `).join('');
+    };
+
+    window.openDayModal = (iso) => {
+        selectedDateIso = iso;
+        const modal = document.getElementById('dayModal');
+        const data = globalData[getDocId(iso)] || {};
+        
+        let subjectsForDay = [];
+        schedule.forEach(s => { if(s.days.find(sd => sd.iso === iso)) subjectsForDay.push(s); });
+
+        if(subjectsForDay.length === 0) return;
+
+        const dateObj = new Date(iso + 'T00:00:00');
+        const daysW = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+        document.getElementById('modalDate').innerText = dateObj.toLocaleDateString('pt-BR');
+        document.getElementById('modalWeekDay').innerText = daysW[dateObj.getDay()];
+
+        const body = document.getElementById('modalBody');
+        body.innerHTML = subjectsForDay.map(subj => `
+            <div class="flex items-center gap-4 p-4 rounded-xl ${subj.color} mb-2">
+                <div class="text-4xl shadow-sm bg-white/50 w-16 h-16 rounded-xl flex items-center justify-center">${subj.emoji}</div>
+                <div>
+                    <h4 class="font-bold text-lg leading-tight text-slate-800">${subj.name}</h4>
+                    <p class="text-sm font-medium opacity-80">${subj.teacher}</p>
+                    <div class="mt-2 flex gap-2">
+                        <span class="status-badge bg-white/60 text-slate-600">${subj.short}</span>
+                        <span class="status-badge bg-white/60 text-slate-600">${subj.hoursPerDay || 4} Horas</span>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        const toggleBtn = document.getElementById('btnToggleStatus');
+        const knob = document.getElementById('toggleKnob');
+        if (data.done) {
+            toggleBtn.classList.replace('bg-slate-200', 'bg-emerald-500');
+            knob.classList.replace('translate-x-0', 'translate-x-6');
+        } else {
+            toggleBtn.classList.replace('bg-emerald-500', 'bg-slate-200');
+            knob.classList.replace('translate-x-6', 'translate-x-0');
+        }
+
+        document.getElementById('userNoteInput').value = data.note || '';
+        
+        modal.classList.add('active');
+    };
+
+    window.closeModal = () => {
+        document.getElementById('dayModal').classList.remove('active');
+    };
+
+    document.getElementById('btnCloseModal').onclick = window.closeModal;
+    
+    document.getElementById('classSelect').addEventListener('change', (e) => {
+        const val = e.target.value; 
+        currentSubClass = val.split('_')[1]; // A or B
+        renderApp();
+    });
+
+    document.getElementById('btnTimeline').onclick = () => {
+        currentView = 'timeline';
+        document.getElementById('timelineView').classList.remove('hidden');
+        document.getElementById('calendarView').classList.add('hidden');
+        document.getElementById('btnTimeline').className = "flex-1 sm:flex-none px-4 py-1.5 rounded-md text-sm font-bold transition-all shadow-sm bg-white text-indigo-600";
+        document.getElementById('btnCalendar').className = "flex-1 sm:flex-none px-4 py-1.5 rounded-md text-sm font-bold text-slate-500 hover:text-slate-700 transition-all";
+    };
+
+    document.getElementById('btnCalendar').onclick = () => {
+        currentView = 'calendar';
+        document.getElementById('timelineView').classList.add('hidden');
+        document.getElementById('calendarView').classList.remove('hidden');
+        document.getElementById('btnTimeline').className = "flex-1 sm:flex-none px-4 py-1.5 rounded-md text-sm font-bold text-slate-500 hover:text-slate-700 transition-all";
+        document.getElementById('btnCalendar').className = "flex-1 sm:flex-none px-4 py-1.5 rounded-md text-sm font-bold transition-all shadow-sm bg-white text-indigo-600";
+        renderCalendar();
+    };
+
+    document.getElementById('prevMonth').onclick = () => {
+        currentMonthDate.setMonth(currentMonthDate.getMonth() - 1);
+        renderCalendar();
+    };
+    document.getElementById('nextMonth').onclick = () => {
+        currentMonthDate.setMonth(currentMonthDate.getMonth() + 1);
+        renderCalendar();
+    };
+
+    document.getElementById('btnToggleStatus').onclick = async () => {
+        if (!currentUser || !selectedDateIso) return;
+        const id = getDocId(selectedDateIso);
+        const currentDone = globalData[id]?.done || false;
+        const newVal = !currentDone;
+
+        const toggleBtn = document.getElementById('btnToggleStatus');
+        const knob = document.getElementById('toggleKnob');
+        
+        if (newVal) {
+            toggleBtn.classList.replace('bg-slate-200', 'bg-emerald-500');
+            knob.classList.replace('translate-x-0', 'translate-x-6');
+        } else {
+            toggleBtn.classList.replace('bg-emerald-500', 'bg-slate-200');
+            knob.classList.replace('translate-x-6', 'translate-x-0');
+        }
+
+        try {
+            await setDoc(doc(db, 'artifacts', appIdEnv, 'public', 'data', 'schedule_data', id), {
+                done: newVal
+            }, { merge: true });
+        } catch(e) { console.error(e); }
+    };
+
+    document.getElementById('btnSaveNote').onclick = async () => {
+        if (!currentUser || !selectedDateIso) return;
+        const id = getDocId(selectedDateIso);
+        const noteVal = document.getElementById('userNoteInput').value;
+        const btn = document.getElementById('btnSaveNote');
+        
+        btn.innerHTML = '<span>Salvando...</span>';
+        
+        try {
+            await setDoc(doc(db, 'artifacts', appIdEnv, 'public', 'data', 'schedule_data', id), {
+                note: noteVal
+            }, { merge: true });
+            
+            btn.innerHTML = '<span>Salvo!</span>';
+            setTimeout(() => btn.innerHTML = '<span>Salvar</span>', 1500);
+        } catch(e) { 
+            console.error(e); 
+            btn.innerHTML = '<span>Erro</span>';
+        }
+    };
+
+    const init = async () => {
+        try {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+        } catch (error) {
+            console.error("Auth Failed", error);
+            try {
+                await signInAnonymously(auth);
+            } catch (anonError) {
+                console.error("Anonymous Auth Failed", anonError);
+            }
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                // Using shared collection for public collaboration
+                const q = collection(db, 'artifacts', appIdEnv, 'public', 'data', 'schedule_data');
+                unsubscribe = onSnapshot(q, (snapshot) => {
+                    globalData = {};
+                    snapshot.forEach(doc => {
+                        globalData[doc.id] = doc.data();
+                    });
+                    document.getElementById('loading').classList.add('hidden');
+                    renderApp();
+                }, (error) => {
+                    console.error("Snapshot error:", error);
+                });
+            }
+        });
+        
+        // Initial render to avoid stuck loading screen
+        renderApp();
+        document.getElementById('loading').classList.add('hidden');
+    };
+
+    init();
+
+  </script>
+ </body>
+</html>
